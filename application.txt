@@ -1,0 +1,31 @@
+server:
+  port: 8090
+
+app:
+  
+  aimodel: llama-3.1-8b-instant
+  url: https://api.groq.com/openai/v1
+
+spring:
+  docker:
+    compose:
+      enabled: true
+      file: docker-compose.yml
+  ai:
+    model:
+      embedding: transformers
+    embedding:
+      transformer:
+        onnx:
+          model-uri: classpath:models/model.onnx
+        tokenizer:
+          uri: classpath:models/tokenizer.json
+    vectorstore:
+      qdrant:
+        collection-name: springai3
+        initialize-schema: true
+    openai:
+      api-key: ${app.key}
+      base-url: ${app.url}
+      chat:
+        model: ${app.aimodel}

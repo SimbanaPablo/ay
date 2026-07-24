@@ -1,0 +1,131 @@
+name: pdistri-telemetria
+services:
+  db-server:
+    image: postgres:17.7-alpine3.23
+    container_name: db-server
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: exam
+    volumes:
+      - "postgres_data:/var/lib/postgresql/data"
+    ports:
+      - 54321:5432
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./configs:/etc/prometheus
+    ports:
+      - 9090:9090
+
+  authors:
+    build:
+      context: ../../app-authors
+      dockerfile: src/main/docker/Dockerfile.jvm
+    container_name: authors-app
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db-server:5432/exam
+      QUARKUS_DATASOURCE_USERNAME: postgres
+      QUARKUS_DATASOURCE_PASSWORD: postgres
+      QUARKUS_HTTP_PORT: 8080
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
+  #    ports:
+  #      - 8070:8080
+  #    expose:
+  #      - 8080
+  books:
+    build:
+      context: ../../app-books
+      dockerfile: src/main/docker/Dockerfile.jvm
+    container_name: books-app
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db-server:5432/exam
+      QUARKUS_DATASOURCE_USERNAME: postgres
+      QUARKUS_DATASOURCE_PASSWORD: postgres
+      QUARKUS_HTTP_PORT: 8080
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
+  #    ports:
+  #      - 8060:8080
+  #    expose:
+  #      - 8080
+
+  customers:
+    build:
+      context: ../../app-customers
+      dockerfile: src/main/docker/Dockerfile.jvm
+    container_name: customer-app
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db-server:5432/exam
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SERVER_PORT: 8080
+      SPRING_CLOUD_CONSUL_HOST: consul
+      SPRING_CLOUD_CONSUL_PORT: 8500
+  #    ports:
+  #      - 8090:8090
+
+  consul:
+    image: consul:1.15.4
+    command: |
+      agent -dev
+      -ui
+      -bind 0.0.0.0
+      -client 0.0.0.0
+    ports:
+      - 8500:8500
+
+  graphana:
+    image: grafana/grafana
+    ports:
+      - 3000:3000
+
+  proxy:
+    image: traefik:3.7.5
+    command: |
+      --api.insecure=true
+      --api.dashboard=true
+      --entryPoints.http.address=":80"
+      --entryPoints.traefik.address=":8080"
+      --entryPoints.metrics.address=":8082"
+      --providers.consulCatalog
+      --providers.consulCatalog.endpoint.address=consul:8500
+      --providers.consulCatalog.exposedByDefault=false
+      --providers.consulCatalog.refreshInterval=5s
+      --metrics.prometheus.entryPoint=metrics
+    ports:
+      - 8888:8080
+      - 8080:80
+      - 8082:8082
+
+  app-web:
+    build:
+      context: ../../app-web
+      dockerfile: ../../app-web/src/Dockerfile
+    container_name: app-web
+    ports:
+      - 8081:80
+
+  postgresql-exporter:
+    image: prometheuscommunity/postgres-exporter
+    environment:
+      DATA_SOURCE_URI: "db-server:5432/exam?sslmode=disable"
+      DATA_SOURCE_USER: postgres
+      DATA_SOURCE_PASS: postgres
+    ports:
+      - 9187:9187
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: jaeger
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    ports:
+      - "16686:16686"
+      - "4317:4317"
+      - "4318:4318"
+
+volumes:
+  postgres_data:

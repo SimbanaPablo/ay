@@ -1,0 +1,51 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: app-customers
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/exam2026
+    username: postgres
+    password: "587621"
+    driver-class-name: org.postgresql.Driver
+
+  cloud:
+    consul:
+      host: 127.0.0.1
+      port: 8500
+      discovery:
+        service-name: app-customers
+        instance-id: app-customers-${spring.cloud.client.ip-address}:${server.port}
+        health-check-path: /actuator/health/liveness
+        health-check-interval: 10s
+
+        health-check-critical-timeout: 10s
+        tags:
+          - "traefik.enable=true"
+          - "traefik.http.routers.router-app-customers.rule=PathPrefix(`/app-customers`)"
+          - "traefik.http.routers.router-app-customers.middlewares=middleware-customers"
+          - "traefik.http.middlewares.middleware-customers.stripprefix.prefixes=/app-customers"
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+  endpoints:
+    web:
+      exposure:
+        include: health, info, prometheus
+  tracing:
+    sampling:
+      probability: 1.0
+
+    otlp:
+      tracing:
+        endpoint: http://jaeger:4318/v1/traces
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"

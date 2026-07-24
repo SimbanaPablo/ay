@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-customers
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app-customers
+  template:
+    metadata:
+      labels:
+        app: app-customers
+    spec:
+      containers:
+        - name: app-customers
+          image: pablofernandosimbana/app-customers:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SERVER_PORT
+              value: "8080"
+            - name: SPRING_CLOUD_CONSUL_HOST
+              value: "consul"
+            - name: SPRING_CLOUD_CONSUL_PORT
+              value: "8500"
+            - name: SPRING_CLOUD_CONSUL_DISCOVERY_PREFER_IP_ADDRESS
+              value: "true"
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:postgresql://postgres:5432/exam"
+            - name: SPRING_DATASOURCE_USERNAME
+              value: "postgres"
+            - name: SPRING_DATASOURCE_PASSWORD
+              value: "postgres"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app-customers
+spec:
+  type: ClusterIP
+  selector:
+    app: app-customers
+  ports:
+    - port: 8080
+      targetPort: 8080

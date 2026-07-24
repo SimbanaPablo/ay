@@ -1,0 +1,20 @@
+#docker build -t pablofernandosimbana/web-app:latest .
+#docker push pablofernandosimbana/web-app:latest
+FROM node:20-alpine as BUILD
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install
+
+COPY . .
+RUN npm run build
+
+FROM nginxinc/nginx-unprivileged:alpine
+
+COPY --from=build /app/dist /usr/share/nginx/html/
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]
